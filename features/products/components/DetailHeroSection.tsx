@@ -19,6 +19,7 @@ import {
   ProductImageCarousel,
   ShadesBadge,
 } from "./shared";
+import DeliveryNote from "./shared/DeliveryNote";
 
 // Hooks & Services
 import { useAddToCart } from "@/features/cart-checkout/hooks/useAddToCart";
@@ -179,6 +180,8 @@ const DetailHeroSection: React.FC<DetailHeroSectionProps> = ({
             }
             onClick={handleAddToCart}
           />
+
+          <DeliveryNote />
 
           {justAdded && (
             <div className="mt-4 flex flex-col gap-3 animate-in fade-in duration-300">

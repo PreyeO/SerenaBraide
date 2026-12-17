@@ -3,7 +3,8 @@ import SubHeading from "../ui/typography/subHeading";
 import TitleSpan from "../ui/typography/title-span";
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
-import { ArrowUpRight, MessageSquareMore } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
+import WhatsAppButton from "../ui/btns/WhatsAppButton";
 import { footerLinks } from "@/constant/data";
 import Link from "next/link";
 import ProductImage from "../ui/images/product-image";
@@ -97,16 +98,8 @@ const Footer = () => {
           © {new Date().getFullYear()} Serena Braide, All Rights Reserved
         </p>
       </div>
-      {/* Floating message icon */}
-      <span className="fixed bottom-6 right-4 z-50">
-        <Link
-          href="/contact-us"
-          aria-label="Contact us"
-          className="flex items-center justify-center lg:w-14 lg:h-14 w-12.5 h-12.5 rounded-full bg-[#3A3A3A] shadow-[0px_12px_32px_-8px_rgba(0,0,0,0.6)] hover:scale-105 transition-transform duration-200"
-        >
-          <MessageSquareMore className="text-white size-7.75" />
-        </Link>
-      </span>
+      {/* Floating WhatsApp "Help me choose" button, on every shop page */}
+      <WhatsAppButton />
     </footer>
   );
 };
