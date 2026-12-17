@@ -63,6 +63,19 @@ const CartSection = () => {
   const totalQuantity = cartItems.reduce((sum, i) => sum + i.quantity, 0);
   const totalPrice = cartItems.reduce((sum, i) => sum + i.subtotal, 0);
 
+  // Delivery fee shown up front, so nobody leaves wondering what it costs.
+  // Uses the chosen area's fee; before one is chosen, it's only shown when
+  // every area costs the same (e.g. all free during a sale).
+  const fees = shippingAreas.map((area) => parseFloat(area.fee) || 0);
+  const selectedArea = shippingAreas.find(
+    (area) => area.id.toString() === selectedShippingAreaId,
+  );
+  const deliveryFee = selectedArea
+    ? parseFloat(selectedArea.fee) || 0
+    : fees.length && fees.every((fee) => fee === fees[0])
+      ? fees[0]
+      : undefined;
+
   const handleDeleteClick = (item: CartItemType) => {
     setItemToDelete(item);
   };
@@ -195,9 +208,11 @@ const CartSection = () => {
           </div>
           <Receipt
             totalItems={totalQuantity}
-            totalPrice={totalPrice}
+            subtotal={totalPrice}
+            shippingCost={deliveryFee}
+            totalPrice={totalPrice + (deliveryFee ?? 0)}
             showButton
-            showTotal={false}
+            showTotal={deliveryFee !== undefined}
             onProceedToCheckout={handleProceedToCheckout}
             isCheckoutPending={createOrderMutation.isPending}
           />
