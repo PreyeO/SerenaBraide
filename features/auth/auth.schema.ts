@@ -21,6 +21,9 @@ export const RegisterSchema = z.object({
   country: z.string().min(1, "Country is required"),
   address: z.string().min(2, "Address is required"),
   state: z.string().trim().min(2, "State is required"),
+  // Delivery area for the order. Only asked (and required) when the form is
+  // the checkout step; RegisterForm enforces that, since it depends on the URL.
+  shipping_area_id: z.string().optional(),
 });
 export const VerifyOtpSchema = z.object({
   otp: z.array(z.string().length(1)).length(6, "OTP must be 6 digits"),

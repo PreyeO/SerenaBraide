@@ -4,7 +4,6 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import BackNavigation from "@/components/ui/btns/back-navigation";
-import { notify } from "@/lib/notify";
 import CartHeader from "../../shared/CartHeader";
 import CartItem from "../../shared/CartItem";
 import Receipt from "../../shared/Receipt";
@@ -20,13 +19,7 @@ import { formatCurrency } from "@/lib/utils";
 import { getSaleInfo } from "@/lib/sale-price";
 import dynamic from "next/dynamic";
 import { useGetShippingAreas } from "@/features/profile/hooks/admin/useGetShippingAreas";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import ShippingAreaSelect from "../../shared/ShippingAreaSelect";
 import { CartItem as CartItemType } from "../../type/cart.type";
 import { trackInitiateCheckout } from "@/lib/analytics/pixel-events";
 
@@ -47,6 +40,7 @@ const CartSection = () => {
   const [selectedShippingAreaId, setSelectedShippingAreaId] = useState<string>(
     searchParams.get("shippingAreaId") || "",
   );
+  const [areaError, setAreaError] = useState(false);
 
   const { data: shippingData } = useGetShippingAreas();
   const shippingAreas = shippingData?.results ?? [];
@@ -99,9 +93,10 @@ const CartSection = () => {
   };
 
   const handleProceedToCheckout = () => {
-    // Validate shipping area
-    if (!selectedShippingAreaId) {
-      notify.error("Please select a shipping area to proceed");
+    // New customers choose their delivery area on the checkout form, next to
+    // their address, so only logged-in customers have to pick it here.
+    if (user && !selectedShippingAreaId) {
+      setAreaError(true);
       return;
     }
 
@@ -111,9 +106,12 @@ const CartSection = () => {
     // event for every new customer, which is exactly who the ads are for.
     trackInitiateCheckout(cartItems, totalPrice);
 
-    // Check if user is authenticated — send them to auth, then straight to /checkout
+    // Not logged in: on to the checkout form (which creates their account),
+    // then straight to /checkout.
     if (!user) {
-      const returnUrl = `/checkout?shippingAreaId=${selectedShippingAreaId}`;
+      const returnUrl = selectedShippingAreaId
+        ? `/checkout?shippingAreaId=${selectedShippingAreaId}`
+        : "/checkout";
       router.push(`/auth/register?return_url=${encodeURIComponent(returnUrl)}`);
       return;
     }
@@ -174,38 +172,27 @@ const CartSection = () => {
         </div>
 
         <div className="lg:w-143 w-full md:mt-0 mt-8.5 flex flex-col gap-6">
-          <div className="">
-            <label className="text-sm font-medium text-[#3B3B3B] mb-2 block">
-              Select Your Shipping Area <span className="text-red-500">*</span>
-            </label>
-            <Select
-              value={selectedShippingAreaId}
-              onValueChange={setSelectedShippingAreaId}
-            >
-              <SelectTrigger className="w-full h-11 rounded-[50px] border border-[#D1D5DB] px-5 text-sm bg-white *:data-[slot=select-value]:min-w-0">
-                <SelectValue placeholder="Select a shipping area" />
-              </SelectTrigger>
-              <SelectContent
-                side="bottom"
-                sideOffset={6}
-                avoidCollisions={false}
-                className="max-w-[95vw] w-(--radix-select-trigger-width)"
-              >
-                {shippingAreas.map((area) => (
-                  <SelectItem
-                    key={area.id}
-                    value={area.id.toString()}
-                    className="whitespace-normal wrap-break-word border-b border-[#F0F0F0] last:border-b-0 py-2.5"
-                  >
-                    <span className="flex items-start gap-2 text-left">
-                      <span className="mt-1.75 size-1.5 shrink-0 rounded-full bg-[#3B3B3B]" />
-                      <span>{area.name}</span>
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {/* New customers pick their area on the checkout form instead. */}
+          {user && (
+            <div>
+              <label className="text-sm font-medium text-[#3B3B3B] mb-2 block">
+                Select Your Delivery Area <span className="text-red-500">*</span>
+              </label>
+              <ShippingAreaSelect
+                value={selectedShippingAreaId}
+                onChange={(value) => {
+                  setSelectedShippingAreaId(value);
+                  setAreaError(false);
+                }}
+                invalid={areaError}
+              />
+              {areaError && (
+                <p role="alert" className="text-sm text-red-500 mt-2 px-2">
+                  Please choose your delivery area to continue
+                </p>
+              )}
+            </div>
+          )}
           <Receipt
             totalItems={totalQuantity}
             subtotal={totalPrice}

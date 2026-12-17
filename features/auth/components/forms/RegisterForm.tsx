@@ -1,5 +1,7 @@
 "use client";
 
+import { useMemo } from "react";
+import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
@@ -23,6 +25,19 @@ import { RegisterFormValues } from "@/features/auth/auth.type";
 import { useRegister } from "@/features/auth/hooks/useRegister";
 import { isExistingAccountError } from "@/features/auth/utils/account.utils";
 import { COUNTRIES } from "@/constant/countries";
+import ShippingAreaSelect from "@/features/cart-checkout/shared/ShippingAreaSelect";
+
+const AREA_PARAM = "shippingAreaId";
+
+// Returns `url` with the chosen delivery area in its query string, so the
+// checkout page can create the order for that area.
+function withShippingArea(url: string, areaId?: string) {
+  const [path, query = ""] = url.split("?");
+  const params = new URLSearchParams(query);
+  if (areaId) params.set(AREA_PARAM, areaId);
+  const qs = params.toString();
+  return qs ? `${path}?${qs}` : path;
+}
 
 const inputClass =
   "rounded-[50px] border focus:border-[#3B3B3B] focus:bg-[#F5F5F5] font-normal h-12.5";
@@ -63,11 +78,33 @@ const Required = () => <span className="text-red-500">*</span>;
 const RegisterForm = () => {
   const searchParams = useSearchParams();
   const returnUrl = searchParams.get("return_url");
-  const withReturn = (path: string) =>
-    returnUrl ? `${path}?return_url=${encodeURIComponent(returnUrl)}` : path;
+  // Coming from the cart: this form is the checkout step, so it also asks
+  // which delivery area the order is for.
+  const isCheckout = returnUrl?.startsWith("/checkout") ?? false;
+  const presetArea = returnUrl
+    ? (new URLSearchParams(returnUrl.split("?")[1] ?? "").get(AREA_PARAM) ?? "")
+    : "";
+
+  // On the checkout step the delivery area is required too, checked together
+  // with the other fields so every missing one is flagged at once.
+  const schema = useMemo(
+    () =>
+      isCheckout
+        ? RegisterSchema.superRefine((values, ctx) => {
+            if (!values.shipping_area_id) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["shipping_area_id"],
+                message: "Please choose your delivery area",
+              });
+            }
+          })
+        : RegisterSchema,
+    [isCheckout],
+  );
 
   const form = useForm<RegisterFormValues>({
-    resolver: zodResolver(RegisterSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       name: "",
       address: "",
@@ -76,10 +113,26 @@ const RegisterForm = () => {
       phone_number: "",
       email: "",
       date_of_birth: "",
+      shipping_area_id: presetArea,
     },
   });
 
-  const { mutate, isPending, error } = useRegister();
+  const selectedArea = form.watch("shipping_area_id");
+  // The return URL, carrying the chosen area once there is one.
+  const fullReturnUrl = returnUrl
+    ? withShippingArea(returnUrl, selectedArea)
+    : null;
+  const withReturn = (path: string) =>
+    fullReturnUrl
+      ? `${path}?return_url=${encodeURIComponent(fullReturnUrl)}`
+      : path;
+
+  const { mutate, isPending, error } = useRegister({
+    getReturnUrl: () =>
+      returnUrl
+        ? withShippingArea(returnUrl, form.getValues("shipping_area_id"))
+        : null,
+  });
   const hasExistingAccount = isExistingAccountError(error);
 
   const onSubmit = (values: RegisterFormValues) => {
@@ -208,6 +261,32 @@ const RegisterForm = () => {
               </FormItem>
             )}
           />
+
+          {isCheckout && (
+            <FormField
+              control={form.control}
+              name="shipping_area_id"
+              render={({ field, fieldState }) => (
+                <FormItem className="md:col-span-2 min-w-0">
+                  <FormLabel className="text-[12px] font-medium">
+                    DELIVERY AREA
+                    <Required />
+                  </FormLabel>
+                  <ShippingAreaSelect
+                    value={field.value ?? ""}
+                    onChange={(value) => {
+                      field.onChange(value);
+                      form.clearErrors("shipping_area_id");
+                    }}
+                    triggerRef={field.ref}
+                    invalid={!!fieldState.error}
+                    className="h-12.5 px-4"
+                  />
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          )}
 
           <FormField
             control={form.control}
@@ -384,7 +463,7 @@ const RegisterForm = () => {
             <AuthSwitchPrompt
               message="Shopped with us before?"
               linkText="Log In"
-              href="/auth/login"
+              href={withReturn("/auth/login")}
             />
           </div>
         </form>

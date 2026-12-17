@@ -14,6 +14,11 @@ import { generateAccountPassword } from "../utils/account.utils";
 interface UseRegisterOptions {
   onSuccess?: (data: RegisterResponse) => void;
   onError?: (error: AxiosError<{ message: string }>) => void;
+  /**
+   * Where to go after signing up. Defaults to the page's return_url; the
+   * checkout form uses this to add the delivery area the customer just chose.
+   */
+  getReturnUrl?: () => string | null;
 }
 
 // "Laura James" -> first "Laura", last "James". A single word repeats as
@@ -28,6 +33,7 @@ function splitName(fullName: string) {
 export const useRegister = ({
   onSuccess,
   onError,
+  getReturnUrl,
 }: UseRegisterOptions = {}) => {
   const setAuth = useAuthStore((state) => state.setAuth);
   const router = useRouter();
@@ -81,8 +87,9 @@ export const useRegister = ({
 
       // Backend logs the user in immediately on signup (no email verification
       // gate), so continue straight to where they were headed.
-      const searchParams = new URLSearchParams(window.location.search);
-      const returnUrl = searchParams.get("return_url");
+      const returnUrl = getReturnUrl
+        ? getReturnUrl()
+        : new URLSearchParams(window.location.search).get("return_url");
 
       router.push(returnUrl || "/profile");
       onSuccess?.(data);
